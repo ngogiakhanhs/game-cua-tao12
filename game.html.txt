@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Hứng Sao</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            background-color: #16213e;
+            border: 3px solid #0f3460;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        .info {
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #e94560;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: none;
+        }
+        button:hover {
+            background-color: #d63851;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="info">Điểm: <span id="score">0</span> | Mạng: <span id="lives">3</span></div>
+    <canvas id="gameCanvas" width="400" height="500"></canvas>
+    <button id="restartBtn" onclick="resetGame()">Chơi lại</button>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreEl = document.getElementById("score");
+        const livesEl = document.getElementById("lives");
+        const restartBtn = document.getElementById("restartBtn");
+
+        // Thông số người chơi (thanh đỡ)
+        const player = {
+            width: 80,
+            height: 15,
+            x: canvas.width / 2 - 40,
+            y: canvas.height - 30,
+            speed: 7,
+            dx: 0
+        };
+
+        // Thông số vật phẩm rơi
+        let item = {
+            x: Math.random() * (canvas.width - 20) + 10,
+            y: 0,
+            radius: 10,
+            speed: 3
+        };
+
+        let score = 0;
+        let lives = 3;
+        let isGameOver = false;
+
+        // Điều khiển bàn phím (Mũi tên Trái / Phải)
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "a") player.dx = -player.speed;
+            if (e.key === "ArrowRight" || e.key === "d") player.dx = player.speed;
+        });
+
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "ArrowRight" || e.key === "d") {
+                player.dx = 0;
+            }
+        });
+
+        // Điều khiển bằng chuột (di chuyển theo trỏ chuột trong khung game)
+        canvas.addEventListener("mousemove", (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            player.x = mouseX - player.width / 2;
+        });
+
+        function resetItem() {
+            item.x = Math.random() * (canvas.width - 30) + 15;
+            item.y = 0;
+            // Tăng tốc độ rơi nhẹ mỗi khi ghi điểm
+            item.speed = 3 + score * 0.15; 
+        }
+
+        function update() {
+            if (isGameOver) return;
+
+            // Di chuyển người chơi và giới hạn trong khung hình
+            player.x += player.dx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // Vật phẩm rơi xuống
+            item.y += item.speed;
+
+            // Kiểm tra va chạm (hứng trúng)
+            if (
+                item.y + item.radius >= player.y &&
+                item.y - item.radius <= player.y + player.height &&
+                item.x >= player.x &&
+                item.x <= player.x + player.width
+            ) {
+                score++;
+                scoreEl.innerText = score;
+                resetItem();
+            }
+
+            // Kiểm tra rơi xuống đáy (mất mạng)
+            if (item.y - item.radius > canvas.height) {
+                lives--;
+                livesEl.innerText = lives;
+                if (lives <= 0) {
+                    gameOver();
+                } else {
+                    resetItem();
+                }
+            }
+        }
+
+        function draw() {
+            // Xóa khung hình cũ
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Vẽ thanh đỡ của người chơi
+            ctx.fillStyle = "#00d2ff";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // Vẽ vật phẩm rơi (hình tròn vàng)
+            ctx.beginPath();
+            ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffd700";
+            ctx.fill();
+            ctx.closePath();
+
+            // Màn hình Game Over
+            if (isGameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "white";
+                ctx.font = "30px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("THUA CUỘC!", canvas.width / 2, canvas.height / 2 - 10);
+                ctx.font = "20px Arial";
+                ctx.fillText("Điểm của bạn: " + score, canvas.width / 2, canvas.height / 2 + 25);
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            if (!isGameOver) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            restartBtn.style.display = "block";
+        }
+
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            isGameOver = false;
+            scoreEl.innerText = score;
+            livesEl.innerText = lives;
+            restartBtn.style.display = "none";
+            resetItem();
+            gameLoop();
+        }
+
+        // Bắt đầu game
+        gameLoop();
+    </script>
+</body>
+</html>
